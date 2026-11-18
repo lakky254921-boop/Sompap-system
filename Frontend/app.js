@@ -1,5 +1,5 @@
-// กำหนด URL ของ Backend API
-const API_URL = 'http://localhost:3000/api/tickets';
+// กำหนด URL ของ Backend API เป็น Relative Path เพื่อให้ผ่าน NGINX Proxy ใน Kubernetes
+const API_URL = '/api/tickets';
 
 // โหลดรายการคำร้องทันทีเมื่อเปิดหน้าเว็บ
 document.addEventListener('DOMContentLoaded', () => {

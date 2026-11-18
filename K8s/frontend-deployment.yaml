@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
       - name: frontend
-        image: frontend-app:latest  # หรือชื่อ image บน Docker Hub ของคุณ
+        image: frontend-app:v3
         imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 80
