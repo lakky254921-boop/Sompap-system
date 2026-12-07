@@ -9,22 +9,22 @@ app.use(express.json());
 const pool = new Pool({
   host: process.env.DB_HOST || 'localhost',
   user: process.env.DB_USER || 'postgres',
-  // ไม่ใส่รหัสผ่านสำรองแล้ว: ถ้าลืมตั้ง Secret ระบบจะต่อ DB ไม่ได้ชัดเจน
   password: process.env.DB_PASSWORD,
   database: process.env.DB_NAME || 'helpdesk',
   port: parseInt(process.env.DB_PORT || '5432', 10),
   connectionTimeoutMillis: 3000,
 });
 
-// กัน process crash เมื่อ connection ที่ว่างอยู่ถูกตัด
 pool.on('error', (err) => console.error('Unexpected DB pool error:', err.message));
 
 const CATEGORIES = ['Hardware', 'Network', 'Software'];
 const PRIORITIES = ['Low', 'Medium', 'High'];
 const STATUSES = ['Pending', 'In Progress', 'Resolved'];
 
-// สร้างตารางอัตโนมัติ (retry เผื่อ DB pod ยังไม่พร้อม)
 async function initDb(retries = 20, delayMs = 3000) {
+  const adminUser = process.env.ADMIN_USER || 'admin';
+  const adminPass = process.env.ADMIN_PASSWORD || 'admin123';
+
   for (let i = 1; i <= retries; i++) {
     try {
       await pool.query(`
@@ -36,8 +36,26 @@ async function initDb(retries = 20, delayMs = 3000) {
           priority VARCHAR(20) DEFAULT 'Medium',
           status VARCHAR(20) DEFAULT 'Pending',
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )`);
-      console.log('Database initialised');
+        )
+      `);
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS users (
+          id SERIAL PRIMARY KEY,
+          username VARCHAR(50) UNIQUE NOT NULL,
+          password VARCHAR(255) NOT NULL,
+          role VARCHAR(20) NOT NULL
+        )
+      `);
+
+      await pool.query(
+        `INSERT INTO users (username, password, role)
+         VALUES ($1, $2, 'admin'), ('user', 'user123', 'user')
+         ON CONFLICT (username) DO NOTHING`,
+        [adminUser, adminPass]
+      );
+
+      console.log('Database & Users initialised');
       return;
     } catch (err) {
       console.error(`DB init failed (${i}/${retries}): ${err.message}`);
@@ -46,10 +64,9 @@ async function initDb(retries = 20, delayMs = 3000) {
   }
 }
 
-// ครอบ async handler ให้ error ไปเข้า error middleware แทนที่จะ crash
 const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 
-// Health Checks สำหรับ Kubernetes
+// Health Checks
 app.get('/healthz', (req, res) => res.status(200).send('OK'));
 app.get('/readyz', async (req, res) => {
   try {
@@ -60,7 +77,26 @@ app.get('/readyz', async (req, res) => {
   }
 });
 
-// API Endpoints (3 Actions)
+// Login
+app.post('/api/login', wrap(async (req, res) => {
+  const { username, password } = req.body || {};
+  if (!username || !password) {
+    return res.status(400).json({ error: 'กรุณากรอกชื่อผู้ใช้และรหัสผ่าน' });
+  }
+
+  const result = await pool.query(
+    'SELECT username, role FROM users WHERE username = $1 AND password = $2',
+    [username.trim(), password]
+  );
+
+  if (result.rows.length === 0) {
+    return res.status(401).json({ error: 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง' });
+  }
+
+  res.json(result.rows[0]);
+}));
+
+// Action 1: สร้างคำร้องแจ้งซ่อม (POST)
 app.post('/api/tickets', wrap(async (req, res) => {
   const { title, category, description, priority } = req.body || {};
 
@@ -82,12 +118,19 @@ app.post('/api/tickets', wrap(async (req, res) => {
   res.status(201).json(result.rows[0]);
 }));
 
+// Action 2: ดึงรายการคำร้องทั้งหมด (GET)
 app.get('/api/tickets', wrap(async (req, res) => {
   const result = await pool.query('SELECT * FROM tickets ORDER BY created_at DESC, id DESC');
   res.json(result.rows);
 }));
 
+// Action 3: อัปเดตสถานะงานซ่อม (PATCH - เฉพาะ Admin)
 app.patch('/api/tickets/:id', wrap(async (req, res) => {
+  const role = req.headers['x-user-role'];
+  if (role !== 'admin') {
+    return res.status(403).json({ error: 'เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่เปลี่ยนสถานะได้' });
+  }
+
   const id = parseInt(req.params.id, 10);
   const { status } = req.body || {};
 
@@ -108,7 +151,25 @@ app.patch('/api/tickets/:id', wrap(async (req, res) => {
   res.json(result.rows[0]);
 }));
 
-// Error handler กลาง
+// Action 4: ลบรายการคำร้อง (DELETE - เฉพาะ Admin)
+app.delete('/api/tickets/:id', wrap(async (req, res) => {
+  const role = req.headers['x-user-role'];
+  if (role !== 'admin') {
+    return res.status(403).json({ error: 'เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่ลบรายการได้' });
+  }
+
+  const id = parseInt(req.params.id, 10);
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ error: 'invalid ticket id' });
+  }
+
+  const result = await pool.query('DELETE FROM tickets WHERE id = $1 RETURNING id', [id]);
+  if (result.rows.length === 0) {
+    return res.status(404).json({ error: 'ticket not found' });
+  }
+  res.json({ deletedId: result.rows[0].id });
+}));
+
 app.use((err, req, res, next) => {
   if (err.type === 'entity.parse.failed') {
     return res.status(400).json({ error: 'invalid JSON body' });
@@ -122,7 +183,6 @@ const server = app.listen(3000, () => {
   initDb();
 });
 
-// ปิดอย่างเรียบร้อยตอน K8s ส่ง SIGTERM
 function shutdown(signal) {
   console.log(`${signal} received, shutting down`);
   server.close(async () => {

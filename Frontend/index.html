@@ -4,96 +4,127 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>IT Helpdesk System - ระบบรับเรื่องและติดตามการแจ้งซ่อมไอที</title>
-  <link rel="stylesheet" href="styles.css">
-  <!-- Google Fonts -->
+  <link rel="stylesheet" href="styles.css?v=5">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600&display=swap" rel="stylesheet">
 </head>
 <body>
 
-  <!-- Hero Banner Header (กว้างเต็มขอบจอ 100%) -->
   <header class="hero-banner">
     <div class="hero-container">
       <div class="hero-text">
         <span class="hero-badge">🛠️ IT Helpdesk Service Platform</span>
         <h1>ระบบรับเรื่องและติดตามการแจ้งซ่อมอุปกรณ์ไอที</h1>
-        <p>แจ้งปัญหาอุปกรณ์ไอทีขัดข้อง ติดตามสถานะงานซ่อมแบบ Real-time และให้บริการโดยทีม IT Support มืออาชีพ</p>
+        <p>แจ้งปัญหาอุปกรณ์ไอทีขัดข้อง ติดตามสถานะงานซ่อมแบบ Real-time และให้บริการโดยทีม IT Support</p>
+      </div>
+
+      <div id="userBar" class="user-bar hidden">
+        <div class="user-info">
+          <span>👤 ผู้ใช้งาน: <strong id="displayUsername">-</strong></span>
+          <span id="displayRoleBadge" class="role-badge">USER</span>
+        </div>
+        <button type="button" id="logoutBtn" class="btn-logout">ออกจากระบบ</button>
       </div>
     </div>
   </header>
 
-  <!-- Main Content Layout -->
   <main class="main-container">
-    
-    <!-- Action 1: ฟอร์มสร้าง Ticket -->
-    <section class="card form-card">
+
+    <!-- หน้า Login -->
+    <section id="loginSection" class="card login-card">
       <div class="card-header">
-        <h2>1. แจ้งปัญหาอุปกรณ์ไอที <span>(Create Ticket)</span></h2>
+        <h2>🔐 เข้าสู่ระบบ (Login)</h2>
       </div>
-      <form id="ticketForm">
-        <div class="form-row">
-          <div class="form-group flex-2">
-            <label for="title">หัวข้อปัญหา <span class="required">*</span></label>
-            <input type="text" id="title" required placeholder="เช่น จอภาพไม่ติด, ต่อ Wi-Fi ไม่ได้">
-          </div>
-          
-          <div class="form-group flex-1">
-            <label for="category">หมวดหมู่</label>
-            <select id="category">
-              <option value="Hardware">💻 Hardware (อุปกรณ์)</option>
-              <option value="Network">🌐 Network (เครือข่าย)</option>
-              <option value="Software">💿 Software (โปรแกรม)</option>
-            </select>
-          </div>
-
-          <div class="form-group flex-1">
-            <label for="priority">ระดับความด่วน</label>
-            <select id="priority">
-              <option value="Low">Low (ต่ำ)</option>
-              <option value="Medium" selected>Medium (ปานกลาง)</option>
-              <option value="High">High (ด่วนมาก)</option>
-            </select>
-          </div>
-        </div>
-
+      <form id="loginForm">
         <div class="form-group">
-          <label for="description">รายละเอียดเพิ่มเติม</label>
-          <textarea id="description" rows="3" placeholder="ระบุรายละเอียดของปัญหาเพิ่มเติม เพื่อความรวดเร็วในการตรวจสอบ..."></textarea>
+          <label for="loginUsername">ชื่อผู้ใช้ (Username)</label>
+          <input type="text" id="loginUsername" required placeholder="กรอกชื่อผู้ใช้ เช่น user หรือ admin">
         </div>
-
-        <button type="submit" class="btn-submit">
-          <span>ส่งคำร้องแจ้งซ่อม</span> 🚀
-        </button>
+        <div class="form-group">
+          <label for="loginPassword">รหัสผ่าน (Password)</label>
+          <input type="password" id="loginPassword" required placeholder="กรอกรหัสผ่าน">
+        </div>
+        <p id="loginError" class="error-text hidden"></p>
+        <button type="submit" class="btn-submit">เข้าสู่ระบบ</button>
       </form>
+      <div class="demo-accounts">
+        <small>💡 บัญชีทดสอบ: <strong>user / user123</strong> (แจ้งซ่อม) | <strong>admin / admin123</strong> (IT Support)</small>
+      </div>
     </section>
 
-    <!-- Action 2 & 3: ตารางแสดงรายการคำร้อง และปุ่มปรับสถานะ -->
-    <section class="card table-card">
-      <div class="card-header">
-        <h2>2. รายการคำร้องทั้งหมดและติดตามสถานะ <span>(View & Update Status)</span></h2>
-      </div>
-      <div class="table-wrapper">
-        <table>
-          <thead>
-            <tr>
-              <th width="8%">ID</th>
-              <th width="35%">หัวข้อปัญหา / รายละเอียด</th>
-              <th width="15%">หมวดหมู่</th>
-              <th width="12%">ความด่วน</th>
-              <th width="15%">สถานะปัจจุบัน</th>
-              <th width="15%">จัดการสถานะ (IT Support)</th>
-            </tr>
-          </thead>
-          <tbody id="ticketTableBody">
-            <!-- ข้อมูลจาก API จะถูกนำมาแทรกตรงนี้ผ่าน app.js -->
-          </tbody>
-        </table>
-      </div>
-    </section>
+    <!-- ส่วนระบบหลัก -->
+    <div id="appSection" class="hidden">
+
+      <!-- ฟอร์มสร้าง Ticket (เฉพาะ User) -->
+      <section id="ticketFormSection" class="card form-card">
+        <div class="card-header">
+          <h2>1. แจ้งปัญหาอุปกรณ์ไอที <span>(Create Ticket)</span></h2>
+        </div>
+        <form id="ticketForm">
+          <div class="form-row">
+            <div class="form-group flex-2">
+              <label for="title">หัวข้อปัญหา <span class="required">*</span></label>
+              <input type="text" id="title" required placeholder="เช่น จอภาพไม่ติด, ต่อ Wi-Fi ไม่ได้">
+            </div>
+
+            <div class="form-group flex-1">
+              <label for="category">หมวดหมู่</label>
+              <select id="category">
+                <option value="Hardware">💻 Hardware (อุปกรณ์)</option>
+                <option value="Network">🌐 Network (เครือข่าย)</option>
+                <option value="Software">💿 Software (โปรแกรม)</option>
+              </select>
+            </div>
+
+            <div class="form-group flex-1">
+              <label for="priority">ระดับความด่วน</label>
+              <select id="priority">
+                <option value="Low">Low (ต่ำ)</option>
+                <option value="Medium" selected>Medium (ปานกลาง)</option>
+                <option value="High">High (ด่วนมาก)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="description">รายละเอียดเพิ่มเติม</label>
+            <textarea id="description" rows="3" placeholder="ระบุรายละเอียดของปัญหาเพิ่มเติม เพื่อความรวดเร็วในการตรวจสอบ..."></textarea>
+          </div>
+
+          <button type="submit" class="btn-submit">
+            <span>ส่งคำร้องแจ้งซ่อม</span> 🚀
+          </button>
+        </form>
+      </section>
+
+      <!-- ตารางแสดงรายการคำร้อง -->
+      <section id="ticketTableSection" class="card table-card">
+        <div class="card-header">
+          <h2 id="tableHeading">รายการคำร้องทั้งหมดและติดตามสถานะ</h2>
+        </div>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th width="6%">ID</th>
+                <th width="29%">หัวข้อปัญหา / รายละเอียด</th>
+                <th width="12%">หมวดหมู่</th>
+                <th width="10%">ความด่วน</th>
+                <th width="15%">วัน-เวลาที่แจ้ง</th>
+                <th width="12%">สถานะ</th>
+                <th id="actionColHeader" width="16%">จัดการ (IT Support)</th>
+              </tr>
+            </thead>
+            <tbody id="ticketTableBody">
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+    </div>
   </main>
 
-  <!-- บังคับเปลี่ยนเวอร์ชันไฟล์ JS เพื่อตัดปัญหา Browser Cache -->
-  <script src="app.js?v=2"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>
