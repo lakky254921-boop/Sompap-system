@@ -2,6 +2,8 @@ const API_URL = '/api/tickets';
 const LOGIN_URL = '/api/login';
 
 let currentUser = null;
+let allTicketsCache = [];
+let selectedAdminUser = null;
 
 document.addEventListener('DOMContentLoaded', () => {
     const savedUser = localStorage.getItem('helpdesk_user');
@@ -35,6 +37,7 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
 
         if (response.ok) {
             currentUser = data;
+            selectedAdminUser = null;
             localStorage.setItem('helpdesk_user', JSON.stringify(currentUser));
             document.getElementById('loginForm').reset();
             renderAuthUI();
@@ -52,8 +55,16 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
 // Logout
 document.getElementById('logoutBtn').addEventListener('click', () => {
     currentUser = null;
+    selectedAdminUser = null;
+    allTicketsCache = [];
     localStorage.removeItem('helpdesk_user');
     renderAuthUI();
+});
+
+// ปุ่มกลับไปหน้ารวม User ของ Admin
+document.getElementById('backToUsersBtn').addEventListener('click', () => {
+    selectedAdminUser = null;
+    renderAdminView();
 });
 
 function renderAuthUI() {
@@ -61,8 +72,11 @@ function renderAuthUI() {
     const appSection = document.getElementById('appSection');
     const userBar = document.getElementById('userBar');
     const ticketFormSection = document.getElementById('ticketFormSection');
+    const adminUserCardsSection = document.getElementById('adminUserCardsSection');
+    const ticketTableSection = document.getElementById('ticketTableSection');
     const actionColHeader = document.getElementById('actionColHeader');
     const tableHeading = document.getElementById('tableHeading');
+    const backToUsersBtn = document.getElementById('backToUsersBtn');
 
     if (!currentUser) {
         loginSection.classList.remove('hidden');
@@ -83,11 +97,13 @@ function renderAuthUI() {
     if (currentUser.role === 'admin') {
         ticketFormSection.classList.add('hidden');
         actionColHeader.classList.remove('hidden');
-        tableHeading.textContent = '🛠️ คิวคำร้องแจ้งซ่อมทั้งหมด (เปลี่ยนสถานะ / ลบรายการ)';
     } else {
+        adminUserCardsSection.classList.add('hidden');
         ticketFormSection.classList.remove('hidden');
+        ticketTableSection.classList.remove('hidden');
         actionColHeader.classList.add('hidden');
-        tableHeading.textContent = '📋 รายการคำร้องและติดตามสถานะ (ดูอย่างเดียว)';
+        backToUsersBtn.classList.add('hidden');
+        tableHeading.textContent = `📋 รายการคำร้องแจ้งซ่อมของคุณ (${currentUser.username})`;
     }
 
     loadTickets();
@@ -101,7 +117,8 @@ document.getElementById('ticketForm').addEventListener('submit', async (e) => {
         title: document.getElementById('title').value,
         category: document.getElementById('category').value,
         description: document.getElementById('description').value,
-        priority: document.getElementById('priority')?.value || 'Medium'
+        priority: document.getElementById('priority')?.value || 'Medium',
+        created_by: currentUser ? currentUser.username : 'user1'
     };
 
     try {
@@ -123,59 +140,148 @@ document.getElementById('ticketForm').addEventListener('submit', async (e) => {
     }
 });
 
-// Action 2: โหลดรายการคำร้อง (GET)
+// Action 2: โหลดรายการคำร้องทั้งหมด (GET)
 async function loadTickets() {
-    const tableBody = document.getElementById('ticketTableBody');
-    if (!tableBody || !currentUser) return;
-
-    const isAdmin = currentUser.role === 'admin';
-    const colSpan = isAdmin ? 7 : 6;
-
-    tableBody.innerHTML = `<tr><td colspan="${colSpan}" style="text-align: center;">กำลังโหลดข้อมูล...</td></tr>`;
+    if (!currentUser) return;
 
     try {
         const response = await fetch(API_URL);
         const tickets = await response.json();
+        allTicketsCache = Array.isArray(tickets) ? tickets : [];
 
-        if (!Array.isArray(tickets) || tickets.length === 0) {
-            tableBody.innerHTML = `<tr><td colspan="${colSpan}" style="text-align: center;">ยังไม่มีรายการแจ้งซ่อม</td></tr>`;
-            return;
+        if (currentUser.role === 'admin') {
+            renderAdminView();
+        } else {
+            const myTickets = allTicketsCache.filter(
+                t => (t.created_by || 'user1') === currentUser.username
+            );
+            renderTicketTable(myTickets, false);
         }
-
-        tableBody.innerHTML = tickets.map(ticket => `
-            <tr>
-                <td>#${ticket.id}</td>
-                <td>
-                    <strong>${escapeHtml(ticket.title || '')}</strong><br>
-                    <small style="color: #666;">${escapeHtml(ticket.description || '-')}</small>
-                </td>
-                <td>${escapeHtml(ticket.category || '')}</td>
-                <td>${escapeHtml(ticket.priority || 'Medium')}</td>
-                <td class="timestamp-cell">${formatThaiDateTime(ticket.created_at)}</td>
-                <td>
-                    <span style="padding: 4px 10px; border-radius: 6px; font-size: 0.85em; font-weight: 500; background-color: ${getStatusColor(ticket.status)};">
-                        ${escapeHtml(ticket.status || 'Pending')}
-                    </span>
-                </td>
-                ${isAdmin ? `
-                <td>
-                    <div class="action-group">
-                        <select onchange="updateTicketStatus(${ticket.id}, this.value)">
-                            <option value="Pending" ${ticket.status === 'Pending' ? 'selected' : ''}>Pending</option>
-                            <option value="In Progress" ${ticket.status === 'In Progress' ? 'selected' : ''}>In Progress</option>
-                            <option value="Resolved" ${ticket.status === 'Resolved' ? 'selected' : ''}>Resolved</option>
-                        </select>
-                        <button type="button" class="btn-delete" onclick="deleteTicket(${ticket.id})" title="ลบคำร้องนี้">ลบ</button>
-                    </div>
-                </td>
-                ` : ''}
-            </tr>
-        `).join('');
-
     } catch (error) {
         console.error('Error loading tickets:', error);
-        tableBody.innerHTML = `<tr><td colspan="${colSpan}" style="text-align: center; color: #ef4444; font-weight: 500;">เชื่อมต่อ Server ไม่สำเร็จ</td></tr>`;
+        const tableBody = document.getElementById('ticketTableBody');
+        const colSpan = currentUser.role === 'admin' ? 7 : 6;
+        if (tableBody) {
+            tableBody.innerHTML = `<tr><td colspan="${colSpan}" style="text-align: center; color: #ef4444; font-weight: 500;">เชื่อมต่อ Server ไม่สำเร็จ</td></tr>`;
+        }
     }
+}
+
+function renderAdminView() {
+    const adminUserCardsSection = document.getElementById('adminUserCardsSection');
+    const ticketTableSection = document.getElementById('ticketTableSection');
+    const tableHeading = document.getElementById('tableHeading');
+    const backToUsersBtn = document.getElementById('backToUsersBtn');
+
+    if (!selectedAdminUser) {
+        adminUserCardsSection.classList.remove('hidden');
+        ticketTableSection.classList.add('hidden');
+        renderUserCardsGrid();
+    } else {
+        adminUserCardsSection.classList.add('hidden');
+        ticketTableSection.classList.remove('hidden');
+        backToUsersBtn.classList.remove('hidden');
+        tableHeading.textContent = `🛠️ รายการแจ้งซ่อมของ: ${selectedAdminUser}`;
+
+        const userTickets = allTicketsCache.filter(
+            t => (t.created_by || 'user1') === selectedAdminUser
+        );
+        renderTicketTable(userTickets, true);
+    }
+}
+
+function renderUserCardsGrid() {
+    const grid = document.getElementById('userCardsGrid');
+    if (!grid) return;
+
+    const userSet = new Set(['user1', 'user2']);
+    allTicketsCache.forEach(t => {
+        if (t.created_by) userSet.add(t.created_by);
+    });
+
+    const users = Array.from(userSet);
+
+    grid.innerHTML = users.map(username => {
+        const userTickets = allTicketsCache.filter(
+            t => (t.created_by || 'user1') === username
+        );
+        const total = userTickets.length;
+        const pendingCount = userTickets.filter(t => t.status === 'Pending').length;
+        const progressCount = userTickets.filter(t => t.status === 'In Progress').length;
+        const resolvedCount = userTickets.filter(t => t.status === 'Resolved').length;
+
+        return `
+            <div class="user-folder-card" onclick="openUserTickets('${escapeHtml(username)}')">
+                <div class="folder-top">
+                    <div class="folder-avatar">👤</div>
+                    <div class="folder-title">
+                        <h3>${escapeHtml(username)}</h3>
+                        <span>ผู้ใช้งานทั่วไป (User)</span>
+                    </div>
+                    <div class="folder-total-badge">${total} รายการ</div>
+                </div>
+                <div class="folder-stats">
+                    <span class="stat-pill stat-pending">รอดำเนินการ: ${pendingCount}</span>
+                    <span class="stat-pill stat-progress">กำลังซ่อม: ${progressCount}</span>
+                    <span class="stat-pill stat-resolved">เสร็จสิ้น: ${resolvedCount}</span>
+                </div>
+                <div class="folder-action">
+                    คลิกเพื่อดูปัญหาที่แจ้งเข้ามา →
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function openUserTickets(username) {
+    selectedAdminUser = username;
+    renderAdminView();
+}
+
+// วาดข้อมูลลงตาราง โดยเรียงลำดับแสดงผล #1, #2, #3... ตามรายการที่มีจริง
+function renderTicketTable(tickets, isAdmin) {
+    const tableBody = document.getElementById('ticketTableBody');
+    if (!tableBody) return;
+
+    const colSpan = isAdmin ? 7 : 6;
+
+    if (!Array.isArray(tickets) || tickets.length === 0) {
+        tableBody.innerHTML = `<tr><td colspan="${colSpan}" style="text-align: center; color: #64748b;">ยังไม่มีรายการแจ้งซ่อมของผู้ใช้งานนี้</td></tr>`;
+        return;
+    }
+
+    // เรียงจากรายการแรกที่แจ้งไปล่าสุด เพื่อให้ #1 คือรายการแรก และ #2, #3 เรียงต่อลงมา
+    const orderedTickets = [...tickets].sort((a, b) => a.id - b.id);
+
+    tableBody.innerHTML = orderedTickets.map((ticket, index) => `
+        <tr>
+            <td>#${index + 1}</td>
+            <td>
+                <strong>${escapeHtml(ticket.title || '')}</strong><br>
+                <small style="color: #666;">${escapeHtml(ticket.description || '-')}</small>
+            </td>
+            <td>${escapeHtml(ticket.category || '')}</td>
+            <td>${escapeHtml(ticket.priority || 'Medium')}</td>
+            <td class="timestamp-cell">${formatThaiDateTime(ticket.created_at)}</td>
+            <td>
+                <span style="padding: 4px 10px; border-radius: 6px; font-size: 0.85em; font-weight: 500; background-color: ${getStatusColor(ticket.status)};">
+                    ${escapeHtml(ticket.status || 'Pending')}
+                </span>
+            </td>
+            ${isAdmin ? `
+            <td>
+                <div class="action-group">
+                    <select onchange="updateTicketStatus(${ticket.id}, this.value)">
+                        <option value="Pending" ${ticket.status === 'Pending' ? 'selected' : ''}>Pending</option>
+                        <option value="In Progress" ${ticket.status === 'In Progress' ? 'selected' : ''}>In Progress</option>
+                        <option value="Resolved" ${ticket.status === 'Resolved' ? 'selected' : ''}>Resolved</option>
+                    </select>
+                    <button type="button" class="btn-delete" onclick="deleteTicket(${ticket.id}, ${index + 1})" title="ลบคำร้องนี้">ลบ</button>
+                </div>
+            </td>
+            ` : ''}
+        </tr>
+    `).join('');
 }
 
 // Action 3: อัปเดตสถานะคำร้อง (PATCH)
@@ -208,13 +314,13 @@ async function updateTicketStatus(id, newStatus) {
 }
 
 // Action 4: ลบคำร้อง (DELETE - เฉพาะ Admin)
-async function deleteTicket(id) {
+async function deleteTicket(id, displayNo) {
     if (!currentUser || currentUser.role !== 'admin') {
         alert('คุณไม่มีสิทธิ์ลบคำร้อง');
         return;
     }
 
-    if (!confirm(`ยืนยันการลบคำร้อง #${id} ออกจากระบบใช่หรือไม่?`)) {
+    if (!confirm(`ยืนยันการลบคำร้อง #${displayNo || id} ออกจากระบบใช่หรือไม่?`)) {
         return;
     }
 
@@ -238,7 +344,6 @@ async function deleteTicket(id) {
     }
 }
 
-// แปลงวันที่และเวลาจาก PostgreSQL เป็นรูปแบบอ่านง่าย (เช่น 07 ธ.ค. 2569 12:05)
 function formatThaiDateTime(isoString) {
     if (!isoString) return '-';
     const date = new Date(isoString);

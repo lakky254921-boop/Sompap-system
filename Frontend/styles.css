@@ -138,6 +138,154 @@ body {
   font-weight: 400;
 }
 
+.table-header-flex {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 2px solid #e2e8f0;
+  padding-bottom: 10px;
+  margin-bottom: 15px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.table-header-flex h2 {
+  border-bottom: none;
+  padding-bottom: 0;
+  margin-bottom: 0;
+}
+
+.btn-back {
+  background-color: #f1f5f9;
+  color: #1e293b;
+  border: 1px solid #cbd5e1;
+  padding: 8px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  transition: all 0.15s ease;
+}
+
+.btn-back:hover {
+  background-color: #e2e8f0;
+}
+
+/* Admin User Folder Cards */
+.section-subtitle {
+  color: #64748b;
+  font-size: 0.95rem;
+  margin-top: -5px;
+  margin-bottom: 20px;
+}
+
+.user-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 18px;
+}
+
+.user-folder-card {
+  border: 1.5px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 18px;
+  background-color: #f8fafc;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.user-folder-card:hover {
+  border-color: #2563eb;
+  background-color: #ffffff;
+  box-shadow: 0 8px 18px rgba(37, 99, 235, 0.12);
+  transform: translateY(-2px);
+}
+
+.folder-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.folder-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background-color: #dbeafe;
+  color: #1d4ed8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+}
+
+.folder-title {
+  flex: 1;
+}
+
+.folder-title h3 {
+  margin: 0;
+  font-size: 1.15rem;
+  color: #0f172a;
+}
+
+.folder-title span {
+  font-size: 0.82rem;
+  color: #64748b;
+}
+
+.folder-total-badge {
+  background-color: #1e293b;
+  color: #ffffff;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.folder-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.stat-pill {
+  font-size: 0.78rem;
+  padding: 3px 8px;
+  border-radius: 5px;
+  font-weight: 500;
+}
+
+.stat-pending {
+  background-color: #f1f5f9;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+}
+
+.stat-progress {
+  background-color: #dbeafe;
+  color: #1d4ed8;
+}
+
+.stat-resolved {
+  background-color: #d1fae5;
+  color: #047857;
+}
+
+.folder-action {
+  color: #2563eb;
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-align: right;
+  border-top: 1px dashed #cbd5e1;
+  padding-top: 10px;
+}
+
 /* Forms */
 .form-row {
   display: flex;
@@ -206,6 +354,7 @@ body {
   border-top: 1px dashed #cbd5e1;
   text-align: center;
   color: #64748b;
+  line-height: 1.6;
 }
 
 /* Table */

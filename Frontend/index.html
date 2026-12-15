@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>IT Helpdesk System - ระบบรับเรื่องและติดตามการแจ้งซ่อมไอที</title>
-  <link rel="stylesheet" href="styles.css?v=5">
+  <link rel="stylesheet" href="styles.css?v=7">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -39,7 +39,7 @@
       <form id="loginForm">
         <div class="form-group">
           <label for="loginUsername">ชื่อผู้ใช้ (Username)</label>
-          <input type="text" id="loginUsername" required placeholder="กรอกชื่อผู้ใช้ เช่น user หรือ admin">
+          <input type="text" id="loginUsername" required placeholder="กรอกชื่อผู้ใช้ เช่น user1, user2 หรือ admin">
         </div>
         <div class="form-group">
           <label for="loginPassword">รหัสผ่าน (Password)</label>
@@ -49,12 +49,26 @@
         <button type="submit" class="btn-submit">เข้าสู่ระบบ</button>
       </form>
       <div class="demo-accounts">
-        <small>💡 บัญชีทดสอบ: <strong>user / user123</strong> (แจ้งซ่อม) | <strong>admin / admin123</strong> (IT Support)</small>
+        <small>
+          💡 บัญชีผู้แจ้งซ่อม: <strong>user</strong>
+          🛠️ บัญชีเจ้าหน้าที่ IT: <strong>admin</strong>
+        </small>
       </div>
     </section>
 
     <!-- ส่วนระบบหลัก -->
     <div id="appSection" class="hidden">
+
+      <!-- หน้าเลือกช่อง User สำหรับ Admin -->
+      <section id="adminUserCardsSection" class="card hidden">
+        <div class="card-header">
+          <h2>📂 เลือกผู้ใช้งานเพื่อตรวจสอบรายการแจ้งซ่อม</h2>
+        </div>
+        <p class="section-subtitle">คลิกที่กล่องรายชื่อผู้ใช้งานด้านล่างเพื่อเปิดดูและจัดการปัญหาที่แจ้งเข้ามา</p>
+        <div id="userCardsGrid" class="user-cards-grid">
+          <!-- การ์ดของ user1, user2 จะถูกสร้างผ่าน app.js -->
+        </div>
+      </section>
 
       <!-- ฟอร์มสร้าง Ticket (เฉพาะ User) -->
       <section id="ticketFormSection" class="card form-card">
@@ -100,8 +114,9 @@
 
       <!-- ตารางแสดงรายการคำร้อง -->
       <section id="ticketTableSection" class="card table-card">
-        <div class="card-header">
+        <div class="card-header table-header-flex">
           <h2 id="tableHeading">รายการคำร้องทั้งหมดและติดตามสถานะ</h2>
+          <button type="button" id="backToUsersBtn" class="btn-back hidden">← กลับไปหน้ารวมผู้ใช้งาน</button>
         </div>
         <div class="table-wrapper">
           <table>
@@ -125,6 +140,6 @@
     </div>
   </main>
 
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>

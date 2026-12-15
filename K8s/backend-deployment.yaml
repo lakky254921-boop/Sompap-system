@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
       - name: backend
-        image: backend-app:v3
+        image: backend-app:v4
         imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 3000

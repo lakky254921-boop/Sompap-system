@@ -35,8 +35,14 @@ async function initDb(retries = 20, delayMs = 3000) {
           description TEXT,
           priority VARCHAR(20) DEFAULT 'Medium',
           status VARCHAR(20) DEFAULT 'Pending',
+          created_by VARCHAR(50) DEFAULT 'user1',
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
+      `);
+
+      // เพิ่มคอลัมน์ created_by ให้ตารางเดิม (กรณีมีข้อมูลเก่าอยู่ใน PVC)
+      await pool.query(`
+        ALTER TABLE tickets ADD COLUMN IF NOT EXISTS created_by VARCHAR(50) DEFAULT 'user1'
       `);
 
       await pool.query(`
@@ -50,12 +56,16 @@ async function initDb(retries = 20, delayMs = 3000) {
 
       await pool.query(
         `INSERT INTO users (username, password, role)
-         VALUES ($1, $2, 'admin'), ('user', 'user123', 'user')
+         VALUES 
+           ($1, $2, 'admin'),
+           ('user1', 'user123', 'user'),
+           ('user2', 'user123', 'user'),
+           ('user', 'user123', 'user')
          ON CONFLICT (username) DO NOTHING`,
         [adminUser, adminPass]
       );
 
-      console.log('Database & Users initialised');
+      console.log('Database & Users (admin, user1, user2) initialised');
       return;
     } catch (err) {
       console.error(`DB init failed (${i}/${retries}): ${err.message}`);
@@ -96,9 +106,9 @@ app.post('/api/login', wrap(async (req, res) => {
   res.json(result.rows[0]);
 }));
 
-// Action 1: สร้างคำร้องแจ้งซ่อม (POST)
+// Action 1: สร้างคำร้องแจ้งซ่อม (POST) พร้อมบันทึกผู้แจ้ง
 app.post('/api/tickets', wrap(async (req, res) => {
-  const { title, category, description, priority } = req.body || {};
+  const { title, category, description, priority, created_by } = req.body || {};
 
   if (typeof title !== 'string' || !title.trim() || title.length > 255) {
     return res.status(400).json({ error: 'title is required (max 255 characters)' });
@@ -111,9 +121,11 @@ app.post('/api/tickets', wrap(async (req, res) => {
     return res.status(400).json({ error: `priority must be one of: ${PRIORITIES.join(', ')}` });
   }
 
+  const owner = (typeof created_by === 'string' && created_by.trim()) ? created_by.trim() : 'user1';
+
   const result = await pool.query(
-    'INSERT INTO tickets (title, category, description, priority) VALUES ($1, $2, $3, $4) RETURNING *',
-    [title.trim(), category, description || null, prio]
+    'INSERT INTO tickets (title, category, description, priority, created_by) VALUES ($1, $2, $3, $4, $5) RETURNING *',
+    [title.trim(), category, description || null, prio, owner]
   );
   res.status(201).json(result.rows[0]);
 }));

@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
       - name: frontend
-        image: frontend-app:v5
+        image: frontend-app:v10
         imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 80
