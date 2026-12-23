@@ -14,6 +14,12 @@ document.addEventListener('DOMContentLoaded', () => {
             localStorage.removeItem('helpdesk_user');
         }
     }
+
+    // ข้อ 16 & 17: เชื่อม Event ตัวกรองและช่องค้นหาแบบ Real-time
+    document.getElementById('searchInput')?.addEventListener('input', refreshCurrentTable);
+    document.getElementById('statusFilter')?.addEventListener('change', refreshCurrentTable);
+    document.getElementById('categoryFilter')?.addEventListener('change', refreshCurrentTable);
+
     renderAuthUI();
 });
 
@@ -38,6 +44,7 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
         if (response.ok) {
             currentUser = data;
             selectedAdminUser = null;
+            resetFilters();
             localStorage.setItem('helpdesk_user', JSON.stringify(currentUser));
             document.getElementById('loginForm').reset();
             renderAuthUI();
@@ -57,6 +64,7 @@ document.getElementById('logoutBtn').addEventListener('click', () => {
     currentUser = null;
     selectedAdminUser = null;
     allTicketsCache = [];
+    resetFilters();
     localStorage.removeItem('helpdesk_user');
     renderAuthUI();
 });
@@ -64,8 +72,18 @@ document.getElementById('logoutBtn').addEventListener('click', () => {
 // ปุ่มกลับไปหน้ารวม User ของ Admin
 document.getElementById('backToUsersBtn').addEventListener('click', () => {
     selectedAdminUser = null;
+    resetFilters();
     renderAdminView();
 });
+
+function resetFilters() {
+    const searchEl = document.getElementById('searchInput');
+    const statusEl = document.getElementById('statusFilter');
+    const catEl = document.getElementById('categoryFilter');
+    if (searchEl) searchEl.value = '';
+    if (statusEl) statusEl.value = 'ALL';
+    if (catEl) catEl.value = 'ALL';
+}
 
 function renderAuthUI() {
     const loginSection = document.getElementById('loginSection');
@@ -94,19 +112,36 @@ function renderAuthUI() {
     badge.textContent = currentUser.role.toUpperCase();
     badge.className = `role-badge role-${currentUser.role}`;
 
+    actionColHeader.classList.remove('hidden');
+    actionColHeader.textContent = currentUser.role === 'admin'
+        ? 'จัดการ (IT Support)'
+        : 'จัดการ';
+
     if (currentUser.role === 'admin') {
         ticketFormSection.classList.add('hidden');
-        actionColHeader.classList.remove('hidden');
     } else {
         adminUserCardsSection.classList.add('hidden');
         ticketFormSection.classList.remove('hidden');
         ticketTableSection.classList.remove('hidden');
-        actionColHeader.classList.add('hidden');
         backToUsersBtn.classList.add('hidden');
         tableHeading.textContent = `📋 รายการคำร้องแจ้งซ่อมของคุณ (${currentUser.username})`;
     }
 
     loadTickets();
+}
+
+// ข้อ 15: อัปเดตตัวเลขในการ์ดสรุปสถานะด้านบน
+function updateSummaryCards(tickets) {
+    const list = Array.isArray(tickets) ? tickets : [];
+    const total = list.length;
+    const pending = list.filter(t => (t.status || '').trim() === 'Pending').length;
+    const progress = list.filter(t => (t.status || '').trim() === 'In Progress').length;
+    const resolved = list.filter(t => (t.status || '').trim() === 'Resolved').length;
+
+    document.getElementById('countTotal').textContent = total;
+    document.getElementById('countPending').textContent = pending;
+    document.getElementById('countProgress').textContent = progress;
+    document.getElementById('countResolved').textContent = resolved;
 }
 
 // Action 1: สร้างคำร้อง (POST)
@@ -155,15 +190,31 @@ async function loadTickets() {
             const myTickets = allTicketsCache.filter(
                 t => (t.created_by || 'user1') === currentUser.username
             );
+            updateSummaryCards(myTickets);
             renderTicketTable(myTickets, false);
         }
     } catch (error) {
         console.error('Error loading tickets:', error);
         const tableBody = document.getElementById('ticketTableBody');
-        const colSpan = currentUser.role === 'admin' ? 7 : 6;
         if (tableBody) {
-            tableBody.innerHTML = `<tr><td colspan="${colSpan}" style="text-align: center; color: #ef4444; font-weight: 500;">เชื่อมต่อ Server ไม่สำเร็จ</td></tr>`;
+            tableBody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: #ef4444; font-weight: 500;">เชื่อมต่อ Server ไม่สำเร็จ</td></tr>`;
         }
+    }
+}
+
+function refreshCurrentTable() {
+    if (!currentUser) return;
+    if (currentUser.role === 'admin') {
+        if (!selectedAdminUser) return;
+        const userTickets = allTicketsCache.filter(
+            t => (t.created_by || 'user1') === selectedAdminUser
+        );
+        renderTicketTable(userTickets, true);
+    } else {
+        const myTickets = allTicketsCache.filter(
+            t => (t.created_by || 'user1') === currentUser.username
+        );
+        renderTicketTable(myTickets, false);
     }
 }
 
@@ -176,6 +227,7 @@ function renderAdminView() {
     if (!selectedAdminUser) {
         adminUserCardsSection.classList.remove('hidden');
         ticketTableSection.classList.add('hidden');
+        updateSummaryCards(allTicketsCache);
         renderUserCardsGrid();
     } else {
         adminUserCardsSection.classList.add('hidden');
@@ -186,6 +238,7 @@ function renderAdminView() {
         const userTickets = allTicketsCache.filter(
             t => (t.created_by || 'user1') === selectedAdminUser
         );
+        updateSummaryCards(userTickets);
         renderTicketTable(userTickets, true);
     }
 }
@@ -235,56 +288,107 @@ function renderUserCardsGrid() {
 
 function openUserTickets(username) {
     selectedAdminUser = username;
+    resetFilters();
     renderAdminView();
 }
 
-// วาดข้อมูลลงตาราง โดยเรียงลำดับแสดงผล #1, #2, #3... ตามรายการที่มีจริง
+// วาดตารางพร้อมระบบเรียงลำดับ #1, #2..., ข้อ 12 (ยกเลิก), ข้อ 13 (หมายเหตุ), ข้อ 16 (ตัวกรอง), ข้อ 17 (ค้นหา)
 function renderTicketTable(tickets, isAdmin) {
     const tableBody = document.getElementById('ticketTableBody');
     if (!tableBody) return;
 
-    const colSpan = isAdmin ? 7 : 6;
+    // ผูกเลขลำดับ #1, #2, #3... ก่อนทำการกรอง เพื่อไม่ให้เลขเปลี่ยนเวลาพิมพ์ค้นหา
+    const orderedTickets = [...tickets]
+        .sort((a, b) => a.id - b.id)
+        .map((ticket, index) => ({ ...ticket, displayNo: index + 1 }));
 
-    if (!Array.isArray(tickets) || tickets.length === 0) {
-        tableBody.innerHTML = `<tr><td colspan="${colSpan}" style="text-align: center; color: #64748b;">ยังไม่มีรายการแจ้งซ่อมของผู้ใช้งานนี้</td></tr>`;
+    const query = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
+    const statusFilter = document.getElementById('statusFilter')?.value || 'ALL';
+    const categoryFilter = document.getElementById('categoryFilter')?.value || 'ALL';
+
+    const filteredTickets = orderedTickets.filter(ticket => {
+        const statusText = (ticket.status || 'Pending').toString().trim();
+        const categoryText = (ticket.category || '').toString().trim();
+
+        if (statusFilter !== 'ALL' && statusText !== statusFilter) return false;
+        if (categoryFilter !== 'ALL' && categoryText !== categoryFilter) return false;
+
+        if (query) {
+            const cleanQuery = query.replace(/^#/, '');
+            const matchId =
+                String(ticket.displayNo) === cleanQuery ||
+                String(ticket.id) === cleanQuery ||
+                `#${ticket.displayNo}`.includes(query);
+            const matchText =
+                (ticket.title || '').toLowerCase().includes(query) ||
+                (ticket.description || '').toLowerCase().includes(query) ||
+                (ticket.resolution_note || '').toLowerCase().includes(query);
+
+            if (!matchId && !matchText) return false;
+        }
+        return true;
+    });
+
+    if (filteredTickets.length === 0) {
+        const msg = orderedTickets.length === 0
+            ? 'ยังไม่มีรายการแจ้งซ่อมของผู้ใช้งานนี้'
+            : 'ไม่พบรายการที่ตรงกับคำค้นหาหรือตัวกรองที่เลือก';
+        tableBody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: #64748b;">${msg}</td></tr>`;
         return;
     }
 
-    // เรียงจากรายการแรกที่แจ้งไปล่าสุด เพื่อให้ #1 คือรายการแรก และ #2, #3 เรียงต่อลงมา
-    const orderedTickets = [...tickets].sort((a, b) => a.id - b.id);
+    tableBody.innerHTML = filteredTickets.map(ticket => {
+        const statusText = (ticket.status || 'Pending').toString().trim();
+        const isPending = statusText === 'Pending';
 
-    tableBody.innerHTML = orderedTickets.map((ticket, index) => `
+        const noteDisplay = ticket.resolution_note
+            ? `<div class="resolution-note-box">🛠️ <strong>หมายเหตุการซ่อม:</strong> ${escapeHtml(ticket.resolution_note)}</div>`
+            : '';
+
+        const actionCell = isAdmin
+            ? `
+                <div class="action-stack">
+                    <div class="action-group">
+                        <select onchange="updateTicketStatus(${ticket.id}, this.value)">
+                            <option value="Pending" ${statusText === 'Pending' ? 'selected' : ''}>Pending</option>
+                            <option value="In Progress" ${statusText === 'In Progress' ? 'selected' : ''}>In Progress</option>
+                            <option value="Resolved" ${statusText === 'Resolved' ? 'selected' : ''}>Resolved</option>
+                        </select>
+                        <button type="button" class="btn-delete" onclick="deleteTicket(${ticket.id}, ${ticket.displayNo})" title="ลบคำร้องนี้">ลบ</button>
+                    </div>
+                    <div class="note-editor">
+                        <input type="text" id="noteInput-${ticket.id}" value="${escapeHtml(ticket.resolution_note || '')}" placeholder="บันทึกหมายเหตุการซ่อม...">
+                        <button type="button" class="btn-save-note" onclick="saveResolutionNote(${ticket.id})">บันทึก</button>
+                    </div>
+                </div>
+              `
+            : (isPending
+                ? `<button type="button" class="btn-delete" onclick="cancelTicket(${ticket.id}, ${ticket.displayNo})" title="ยกเลิกคำร้องนี้">ยกเลิก</button>`
+                : `<span class="cannot-cancel-text" title="ยกเลิกได้เฉพาะสถานะ Pending เท่านั้น">ยกเลิกไม่ได้</span>`);
+
+        return `
         <tr>
-            <td>#${index + 1}</td>
+            <td>#${ticket.displayNo}</td>
             <td>
                 <strong>${escapeHtml(ticket.title || '')}</strong><br>
                 <small style="color: #666;">${escapeHtml(ticket.description || '-')}</small>
+                ${noteDisplay}
             </td>
             <td>${escapeHtml(ticket.category || '')}</td>
             <td>${escapeHtml(ticket.priority || 'Medium')}</td>
             <td class="timestamp-cell">${formatThaiDateTime(ticket.created_at)}</td>
             <td>
-                <span style="padding: 4px 10px; border-radius: 6px; font-size: 0.85em; font-weight: 500; background-color: ${getStatusColor(ticket.status)};">
-                    ${escapeHtml(ticket.status || 'Pending')}
+                <span style="padding: 4px 10px; border-radius: 6px; font-size: 0.85em; font-weight: 500; background-color: ${getStatusColor(statusText)};">
+                    ${escapeHtml(statusText)}
                 </span>
             </td>
-            ${isAdmin ? `
-            <td>
-                <div class="action-group">
-                    <select onchange="updateTicketStatus(${ticket.id}, this.value)">
-                        <option value="Pending" ${ticket.status === 'Pending' ? 'selected' : ''}>Pending</option>
-                        <option value="In Progress" ${ticket.status === 'In Progress' ? 'selected' : ''}>In Progress</option>
-                        <option value="Resolved" ${ticket.status === 'Resolved' ? 'selected' : ''}>Resolved</option>
-                    </select>
-                    <button type="button" class="btn-delete" onclick="deleteTicket(${ticket.id}, ${index + 1})" title="ลบคำร้องนี้">ลบ</button>
-                </div>
-            </td>
-            ` : ''}
+            <td>${actionCell}</td>
         </tr>
-    `).join('');
+        `;
+    }).join('');
 }
 
-// Action 3: อัปเดตสถานะคำร้อง (PATCH)
+// Action 3: อัปเดตสถานะคำร้อง (PATCH - เฉพาะ Admin)
 async function updateTicketStatus(id, newStatus) {
     if (!currentUser || currentUser.role !== 'admin') {
         alert('คุณไม่มีสิทธิ์เปลี่ยนสถานะคำร้อง');
@@ -313,6 +417,38 @@ async function updateTicketStatus(id, newStatus) {
     }
 }
 
+// ข้อ 13: บันทึกหมายเหตุการซ่อม (PATCH - เฉพาะ Admin)
+async function saveResolutionNote(id) {
+    if (!currentUser || currentUser.role !== 'admin') {
+        alert('คุณไม่มีสิทธิ์บันทึกหมายเหตุการซ่อม');
+        return;
+    }
+
+    const inputEl = document.getElementById(`noteInput-${id}`);
+    const resolution_note = inputEl ? inputEl.value.trim() : '';
+
+    try {
+        const response = await fetch(`${API_URL}/${id}`, {
+            method: 'PATCH',
+            headers: {
+                'Content-Type': 'application/json',
+                'x-user-role': currentUser.role
+            },
+            body: JSON.stringify({ resolution_note })
+        });
+
+        if (response.ok) {
+            loadTickets();
+        } else {
+            const err = await response.json().catch(() => ({}));
+            alert(err.error || 'บันทึกหมายเหตุไม่สำเร็จ');
+        }
+    } catch (error) {
+        console.error('Error saving note:', error);
+        alert('เกิดข้อผิดพลาดในการเชื่อมต่อ');
+    }
+}
+
 // Action 4: ลบคำร้อง (DELETE - เฉพาะ Admin)
 async function deleteTicket(id, displayNo) {
     if (!currentUser || currentUser.role !== 'admin') {
@@ -328,7 +464,8 @@ async function deleteTicket(id, displayNo) {
         const response = await fetch(`${API_URL}/${id}`, {
             method: 'DELETE',
             headers: {
-                'x-user-role': currentUser.role
+                'x-user-role': currentUser.role,
+                'x-user-name': currentUser.username
             }
         });
 
@@ -340,6 +477,39 @@ async function deleteTicket(id, displayNo) {
         }
     } catch (error) {
         console.error('Error deleting ticket:', error);
+        alert('เกิดข้อผิดพลาดในการเชื่อมต่อ');
+    }
+}
+
+// ข้อ 12: ยกเลิกคำร้องที่ยังเป็น Pending (DELETE - เฉพาะเจ้าของคำร้องฝั่ง User)
+async function cancelTicket(id, displayNo) {
+    if (!currentUser || currentUser.role !== 'user') {
+        alert('คุณไม่มีสิทธิ์ยกเลิกคำร้องนี้');
+        return;
+    }
+
+    if (!confirm(`ยืนยันการยกเลิกคำร้อง #${displayNo || id} ใช่หรือไม่?`)) {
+        return;
+    }
+
+    try {
+        const response = await fetch(`${API_URL}/${id}`, {
+            method: 'DELETE',
+            headers: {
+                'x-user-role': currentUser.role,
+                'x-user-name': currentUser.username
+            }
+        });
+
+        if (response.ok) {
+            loadTickets();
+        } else {
+            const err = await response.json().catch(() => ({}));
+            alert(err.error || 'ยกเลิกคำร้องไม่สำเร็จ');
+            loadTickets();
+        }
+    } catch (error) {
+        console.error('Error cancelling ticket:', error);
         alert('เกิดข้อผิดพลาดในการเชื่อมต่อ');
     }
 }

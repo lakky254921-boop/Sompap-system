@@ -417,3 +417,121 @@ td select {
   background-color: #ef4444;
   color: #ffffff;
 }
+/* ข้อ 15: การ์ดสรุปภาพรวมสถานะด้านบน */
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 15px;
+  margin-bottom: 22px;
+}
+
+.summary-card {
+  background: #ffffff;
+  border-radius: 10px;
+  padding: 16px 20px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.05);
+  border-left: 5px solid #64748b;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.summary-label {
+  font-size: 0.88rem;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.summary-number {
+  font-size: 1.75rem;
+  color: #0f172a;
+  line-height: 1.1;
+}
+
+.card-total { border-left-color: #1e293b; }
+.card-pending { border-left-color: #94a3b8; }
+.card-progress { border-left-color: #2563eb; }
+.card-resolved { border-left-color: #10b981; }
+
+/* ข้อ 16 & 17: แถบค้นหาและตัวกรอง */
+.filter-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.toolbar-search {
+  flex: 2;
+  min-width: 220px;
+  padding: 9px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 0.92rem;
+}
+
+.toolbar-select {
+  flex: 1;
+  min-width: 155px;
+  padding: 9px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 0.92rem;
+  background-color: #ffffff;
+}
+
+/* ข้อ 13: กล่องแสดงหมายเหตุการซ่อม และช่องแก้ไขของ Admin */
+.resolution-note-box {
+  margin-top: 6px;
+  padding: 6px 10px;
+  background-color: #ecfdf5;
+  border-left: 3px solid #10b981;
+  border-radius: 4px;
+  font-size: 0.83rem;
+  color: #065f46;
+}
+
+.action-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.note-editor {
+  display: flex;
+  gap: 4px;
+}
+
+.note-editor input {
+  flex: 1;
+  min-width: 110px;
+  padding: 5px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 5px;
+  font-family: inherit;
+  font-size: 0.8rem;
+}
+
+.btn-save-note {
+  background-color: #2563eb;
+  color: #ffffff;
+  border: none;
+  padding: 5px 9px;
+  border-radius: 5px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.btn-save-note:hover {
+  background-color: #1d4ed8;
+}
+
+.cannot-cancel-text {
+  color: #94a3b8;
+  font-size: 0.85em;
+}

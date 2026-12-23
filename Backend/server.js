@@ -36,13 +36,17 @@ async function initDb(retries = 20, delayMs = 3000) {
           priority VARCHAR(20) DEFAULT 'Medium',
           status VARCHAR(20) DEFAULT 'Pending',
           created_by VARCHAR(50) DEFAULT 'user1',
+          resolution_note TEXT,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
       `);
 
-      // เพิ่มคอลัมน์ created_by ให้ตารางเดิม (กรณีมีข้อมูลเก่าอยู่ใน PVC)
+      // เพิ่มคอลัมน์ใหม่ให้ตารางเดิม (กรณีมีข้อมูลเก่าอยู่ใน PVC)
       await pool.query(`
         ALTER TABLE tickets ADD COLUMN IF NOT EXISTS created_by VARCHAR(50) DEFAULT 'user1'
+      `);
+      await pool.query(`
+        ALTER TABLE tickets ADD COLUMN IF NOT EXISTS resolution_note TEXT
       `);
 
       await pool.query(`
@@ -106,7 +110,7 @@ app.post('/api/login', wrap(async (req, res) => {
   res.json(result.rows[0]);
 }));
 
-// Action 1: สร้างคำร้องแจ้งซ่อม (POST) พร้อมบันทึกผู้แจ้ง
+// Action 1: สร้างคำร้องแจ้งซ่อม (POST)
 app.post('/api/tickets', wrap(async (req, res) => {
   const { title, category, description, priority, created_by } = req.body || {};
 
@@ -136,50 +140,90 @@ app.get('/api/tickets', wrap(async (req, res) => {
   res.json(result.rows);
 }));
 
-// Action 3: อัปเดตสถานะงานซ่อม (PATCH - เฉพาะ Admin)
+// Action 3 & ข้อ 13: อัปเดตสถานะและหมายเหตุการซ่อม (PATCH - เฉพาะ Admin)
 app.patch('/api/tickets/:id', wrap(async (req, res) => {
   const role = req.headers['x-user-role'];
   if (role !== 'admin') {
-    return res.status(403).json({ error: 'เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่เปลี่ยนสถานะได้' });
+    return res.status(403).json({ error: 'เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่แก้ไขได้' });
   }
 
   const id = parseInt(req.params.id, 10);
-  const { status } = req.body || {};
+  const { status, resolution_note } = req.body || {};
 
   if (!Number.isInteger(id) || id <= 0) {
     return res.status(400).json({ error: 'invalid ticket id' });
   }
-  if (!STATUSES.includes(status)) {
-    return res.status(400).json({ error: `status must be one of: ${STATUSES.join(', ')}` });
+
+  const updates = [];
+  const values = [];
+
+  if (status !== undefined) {
+    if (!STATUSES.includes(status)) {
+      return res.status(400).json({ error: `status must be one of: ${STATUSES.join(', ')}` });
+    }
+    values.push(status);
+    updates.push(`status = $${values.length}`);
   }
 
+  if (resolution_note !== undefined) {
+    const cleanNote = typeof resolution_note === 'string' ? resolution_note.trim() : '';
+    values.push(cleanNote || null);
+    updates.push(`resolution_note = $${values.length}`);
+  }
+
+  if (updates.length === 0) {
+    return res.status(400).json({ error: 'no fields to update' });
+  }
+
+  values.push(id);
   const result = await pool.query(
-    'UPDATE tickets SET status = $1 WHERE id = $2 RETURNING *',
-    [status, id]
+    `UPDATE tickets SET ${updates.join(', ')} WHERE id = $${values.length} RETURNING *`,
+    values
   );
+
   if (result.rows.length === 0) {
     return res.status(404).json({ error: 'ticket not found' });
   }
   res.json(result.rows[0]);
 }));
 
-// Action 4: ลบรายการคำร้อง (DELETE - เฉพาะ Admin)
+// Action 4 & ข้อ 12: ลบ/ยกเลิกคำร้อง (Admin ลบได้ทุกใบ, User ยกเลิกได้เฉพาะใบ Pending ของตัวเอง)
 app.delete('/api/tickets/:id', wrap(async (req, res) => {
   const role = req.headers['x-user-role'];
-  if (role !== 'admin') {
-    return res.status(403).json({ error: 'เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่ลบรายการได้' });
-  }
-
+  const username = (req.headers['x-user-name'] || '').toString().trim();
   const id = parseInt(req.params.id, 10);
+
   if (!Number.isInteger(id) || id <= 0) {
     return res.status(400).json({ error: 'invalid ticket id' });
   }
 
-  const result = await pool.query('DELETE FROM tickets WHERE id = $1 RETURNING id', [id]);
-  if (result.rows.length === 0) {
-    return res.status(404).json({ error: 'ticket not found' });
+  if (role === 'admin') {
+    const result = await pool.query('DELETE FROM tickets WHERE id = $1 RETURNING id', [id]);
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'ticket not found' });
+    }
+    return res.json({ deletedId: result.rows[0].id });
   }
-  res.json({ deletedId: result.rows[0].id });
+
+  if (role === 'user' && username) {
+    const check = await pool.query('SELECT id, status, created_by FROM tickets WHERE id = $1', [id]);
+    if (check.rows.length === 0) {
+      return res.status(404).json({ error: 'ไม่พบคำร้องนี้' });
+    }
+
+    const ticket = check.rows[0];
+    if ((ticket.created_by || 'user1') !== username) {
+      return res.status(403).json({ error: 'คุณยกเลิกได้เฉพาะคำร้องของตัวเองเท่านั้น' });
+    }
+    if ((ticket.status || '').trim() !== 'Pending') {
+      return res.status(400).json({ error: 'ยกเลิกได้เฉพาะคำร้องที่ยังเป็นสถานะ Pending เท่านั้น' });
+    }
+
+    await pool.query('DELETE FROM tickets WHERE id = $1', [id]);
+    return res.json({ deletedId: id, cancelled: true });
+  }
+
+  return res.status(403).json({ error: 'คุณไม่มีสิทธิ์ลบหรือยกเลิกคำร้องนี้' });
 }));
 
 app.use((err, req, res, next) => {

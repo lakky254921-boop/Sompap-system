@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>IT Helpdesk System - ระบบรับเรื่องและติดตามการแจ้งซ่อมไอที</title>
-  <link rel="stylesheet" href="styles.css?v=7">
+  <link rel="stylesheet" href="styles.css?v=11">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -39,7 +39,7 @@
       <form id="loginForm">
         <div class="form-group">
           <label for="loginUsername">ชื่อผู้ใช้ (Username)</label>
-          <input type="text" id="loginUsername" required placeholder="กรอกชื่อผู้ใช้ เช่น user1, user2 หรือ admin">
+          <input type="text" id="loginUsername" required placeholder="กรอกชื่อผู้ใช้">
         </div>
         <div class="form-group">
           <label for="loginPassword">รหัสผ่าน (Password)</label>
@@ -50,7 +50,7 @@
       </form>
       <div class="demo-accounts">
         <small>
-          💡 บัญชีผู้แจ้งซ่อม: <strong>user</strong>
+          💡 บัญชีผู้แจ้งซ่อม: <strong>user</strong><br>
           🛠️ บัญชีเจ้าหน้าที่ IT: <strong>admin</strong>
         </small>
       </div>
@@ -59,15 +59,33 @@
     <!-- ส่วนระบบหลัก -->
     <div id="appSection" class="hidden">
 
+      <!-- ข้อ 15: การ์ดสรุปภาพรวมสถานะด้านบน -->
+      <section id="summaryCardsSection" class="summary-grid">
+        <div class="summary-card card-total">
+          <span class="summary-label">ทั้งหมด</span>
+          <strong id="countTotal" class="summary-number">0</strong>
+        </div>
+        <div class="summary-card card-pending">
+          <span class="summary-label">Pending (รอดำเนินการ)</span>
+          <strong id="countPending" class="summary-number">0</strong>
+        </div>
+        <div class="summary-card card-progress">
+          <span class="summary-label">In Progress (กำลังซ่อม)</span>
+          <strong id="countProgress" class="summary-number">0</strong>
+        </div>
+        <div class="summary-card card-resolved">
+          <span class="summary-label">Resolved (เสร็จสิ้น)</span>
+          <strong id="countResolved" class="summary-number">0</strong>
+        </div>
+      </section>
+
       <!-- หน้าเลือกช่อง User สำหรับ Admin -->
       <section id="adminUserCardsSection" class="card hidden">
         <div class="card-header">
           <h2>📂 เลือกผู้ใช้งานเพื่อตรวจสอบรายการแจ้งซ่อม</h2>
         </div>
         <p class="section-subtitle">คลิกที่กล่องรายชื่อผู้ใช้งานด้านล่างเพื่อเปิดดูและจัดการปัญหาที่แจ้งเข้ามา</p>
-        <div id="userCardsGrid" class="user-cards-grid">
-          <!-- การ์ดของ user1, user2 จะถูกสร้างผ่าน app.js -->
-        </div>
+        <div id="userCardsGrid" class="user-cards-grid"></div>
       </section>
 
       <!-- ฟอร์มสร้าง Ticket (เฉพาะ User) -->
@@ -118,21 +136,38 @@
           <h2 id="tableHeading">รายการคำร้องทั้งหมดและติดตามสถานะ</h2>
           <button type="button" id="backToUsersBtn" class="btn-back hidden">← กลับไปหน้ารวมผู้ใช้งาน</button>
         </div>
+
+        <!-- ข้อ 16 & 17: แถบค้นหาและตัวกรอง -->
+        <div class="filter-toolbar">
+          <input type="text" id="searchInput" class="toolbar-search" placeholder="🔍 ค้นหาจากเลข ID (เช่น #1) หรือคำสำคัญ...">
+          <select id="statusFilter" class="toolbar-select">
+            <option value="ALL">สถานะ: ทั้งหมด</option>
+            <option value="Pending">Pending</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Resolved">Resolved</option>
+          </select>
+          <select id="categoryFilter" class="toolbar-select">
+            <option value="ALL">หมวดหมู่: ทั้งหมด</option>
+            <option value="Hardware">Hardware</option>
+            <option value="Network">Network</option>
+            <option value="Software">Software</option>
+          </select>
+        </div>
+
         <div class="table-wrapper">
           <table>
             <thead>
               <tr>
                 <th width="6%">ID</th>
-                <th width="29%">หัวข้อปัญหา / รายละเอียด</th>
-                <th width="12%">หมวดหมู่</th>
-                <th width="10%">ความด่วน</th>
-                <th width="15%">วัน-เวลาที่แจ้ง</th>
-                <th width="12%">สถานะ</th>
-                <th id="actionColHeader" width="16%">จัดการ (IT Support)</th>
+                <th width="30%">หัวข้อปัญหา / รายละเอียด / หมายเหตุ</th>
+                <th width="10%">หมวดหมู่</th>
+                <th width="9%">ความด่วน</th>
+                <th width="14%">วัน-เวลาที่แจ้ง</th>
+                <th width="11%">สถานะ</th>
+                <th id="actionColHeader" width="20%">จัดการ</th>
               </tr>
             </thead>
-            <tbody id="ticketTableBody">
-            </tbody>
+            <tbody id="ticketTableBody"></tbody>
           </table>
         </div>
       </section>
@@ -140,6 +175,6 @@
     </div>
   </main>
 
-  <script src="app.js?v=7"></script>
+  <script src="app.js?v=11"></script>
 </body>
 </html>
